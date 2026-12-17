@@ -1,0 +1,55 @@
+{
+  "name": "partyproof",
+  "version": "1.0.0",
+  "description": "Verify multiplayer party/lobby event traces against capacity, leader, invite, ready-check and match invariants \u2014 and shrink a failing trace to a minimal counterexample. Engine-agnostic JSONL.",
+  "license": "MIT",
+  "author": "Mohammed Alshehri (6afe)",
+  "keywords": [
+    "game",
+    "multiplayer",
+    "party",
+    "lobby",
+    "matchmaking",
+    "verification",
+    "trace",
+    "roblox",
+    "invariant",
+    "testing"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "src/index.cjs",
+  "module": "src/index.mjs",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs",
+      "require": "./src/index.cjs",
+      "default": "./src/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "partyproof": "bin/cli.cjs"
+  },
+  "files": [
+    "src",
+    "bin",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.cjs\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/6afe/partyproof.git"
+  },
+  "homepage": "https://github.com/6afe/partyproof#readme",
+  "bugs": {
+    "url": "https://github.com/6afe/partyproof/issues"
+  }
+}

@@ -1,0 +1,5 @@
+{"t":0,"type":"party_created","partyId":"p1","leaderId":"ana","capacity":2}
+{"t":1,"type":"member_joined","partyId":"p1","playerId":"bo"}
+{"t":2,"type":"member_joined","partyId":"p1","playerId":"cy"}
+{"t":3,"type":"ready_changed","partyId":"p1","playerId":"ana","ready":true}
+{"t":4,"type":"queue_started","partyId":"p1","actorId":"bo"}

@@ -1,0 +1,12 @@
+{"t":0,"type":"party_created","partyId":"p1","leaderId":"ana","capacity":4}
+{"t":1,"type":"invite_sent","partyId":"p1","actorId":"ana","toPlayerId":"bo","inviteId":"i1","expiresAt":60}
+{"t":2,"type":"invite_accepted","partyId":"p1","playerId":"bo","inviteId":"i1"}
+{"t":3,"type":"member_joined","partyId":"p1","playerId":"bo"}
+{"t":4,"type":"ready_changed","partyId":"p1","playerId":"ana","ready":true}
+{"t":5,"type":"ready_changed","partyId":"p1","playerId":"bo","ready":true}
+{"t":6,"type":"queue_started","partyId":"p1","actorId":"ana"}
+{"t":7,"type":"match_found","partyId":"p1","matchId":"m1"}
+{"t":8,"type":"match_accepted","partyId":"p1","playerId":"ana"}
+{"t":9,"type":"match_accepted","partyId":"p1","playerId":"bo"}
+{"t":10,"type":"match_started","partyId":"p1","matchId":"m1"}
+{"t":11,"type":"match_ended","partyId":"p1","matchId":"m1"}
