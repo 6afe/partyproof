@@ -13,6 +13,17 @@ const EVENT_TYPES = new Set([
   'match_started','match_ended','disconnected','reconnected','settings_changed','party_disbanded',
 ]);
 
+// Fields every event of a type must carry (PP018). "a|b" = either alias.
+const REQUIRED = {
+  member_joined: ['partyId', 'playerId'], member_left: ['partyId', 'playerId'], member_kicked: ['partyId', 'playerId'],
+  leader_transferred: ['partyId', 'leaderId|toPlayerId|playerId'],
+  invite_sent: ['partyId', 'toPlayerId|inviteeId'],
+  ready_changed: ['partyId', 'playerId'], match_accepted: ['partyId', 'playerId'], match_declined: ['partyId', 'playerId'],
+  disconnected: ['partyId', 'playerId'], reconnected: ['partyId', 'playerId'],
+};
+for (const t of EVENT_TYPES) if (!REQUIRED[t]) REQUIRED[t] = ['partyId'];
+const hasField = (ev, spec) => spec.split('|').some((k) => ev[k] !== undefined && ev[k] !== null && ev[k] !== '');
+
 function parseTrace(text) {
   const events = [];
   String(text).split(/\r?\n/).forEach((line, i) => {
@@ -34,6 +45,7 @@ function verifyTrace(events, options = {}) {
     requireAllReady: options.requireAllReady ?? true,
     lockOnQueue: options.lockOnQueue ?? true, // no joins/ready flips while queued or in match
     stopAtFirst: options.stopAtFirst ?? false,
+    requireInvite: options.requireInvite ?? false, // joins must follow an accepted invite
   };
   const violations = [];
   const parties = new Map(); // partyId -> state
@@ -45,13 +57,19 @@ function verifyTrace(events, options = {}) {
   };
 
   for (let i = 0; i < events.length; i++) {
-    const ev = events[i] || {};
+    const raw = events[i];
+    const malformed = raw === null || typeof raw !== 'object' || Array.isArray(raw);
+    const ev = malformed ? {} : raw;
     const stop = (code, msg) => fail(code, i, ev, msg);
+    if (malformed) { if (stop('PP018', `event is not a JSON object (${raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw})`)) break; continue; }
     if (typeof ev.t === 'number') {
       if (lastT !== null && ev.t < lastT && stop('PP010', `time went backwards (${lastT} -> ${ev.t})`)) break;
       lastT = ev.t;
     }
     if (!EVENT_TYPES.has(ev.type)) { if (stop('PP000', `unknown event type "${ev.type}"`)) break; continue; }
+
+    const missing = (REQUIRED[ev.type] || []).filter((f) => !hasField(ev, f));
+    if (missing.length) { if (stop('PP018', `${ev.type} is missing required field(s): ${missing.join(', ')}`)) break; continue; }
 
     if (ev.type === 'party_created') {
       if (parties.has(ev.partyId) && !parties.get(ev.partyId).disbanded) { if (stop('PP013', `party ${ev.partyId} created twice`)) break; continue; }
@@ -64,6 +82,7 @@ function verifyTrace(events, options = {}) {
         capacity,
         ready: new Map(),
         invites: new Map(), // inviteId -> {to, expiresAt, status}
+        invitedPlayers: new Set(), // players with an accepted, not yet consumed invite
         phase: 'lobby', // lobby | queued | match_found | in_match
         matchId: null,
         accepted: new Set(),
@@ -93,6 +112,10 @@ function verifyTrace(events, options = {}) {
       case 'member_joined': {
         if (!check(!party.members.has(player), 'PP002', `player ${player} joined twice`)) break;
         if (opts.lockOnQueue) check(party.phase === 'lobby', 'PP013', `player ${player} joined while party phase is ${party.phase}`);
+        if (opts.requireInvite) {
+          check(party.invitedPlayers.has(player), 'PP019', `player ${player} joined without an accepted invite`);
+          party.invitedPlayers.delete(player);
+        }
         party.members.add(player);
         if (party.capacity !== null) check(party.members.size <= party.capacity, 'PP001', `party size ${party.members.size} exceeds capacity ${party.capacity}`);
         break;
@@ -126,6 +149,10 @@ function verifyTrace(events, options = {}) {
         check(!party.members.has(to), 'PP007', `invite sent to existing member ${to}`);
         if (typeof ev.expiresAt === 'number' && typeof ev.t === 'number')
           check(ev.expiresAt > ev.t, 'PP016', 'invite expires at or before it was sent');
+        if (ev.inviteId) {
+          const prev = party.invites.get(ev.inviteId);
+          check(!prev || prev.status !== 'pending', 'PP007', `invite id ${ev.inviteId} reused while still pending`);
+        }
         if (ev.inviteId) party.invites.set(ev.inviteId, { to, expiresAt: ev.expiresAt ?? null, status: 'pending' });
         break;
       }
@@ -136,6 +163,13 @@ function verifyTrace(events, options = {}) {
           check(invite.status === 'pending', 'PP007', `invite ${ev.inviteId} already ${invite.status}`);
           if (ev.type === 'invite_accepted' && typeof invite.expiresAt === 'number' && typeof ev.t === 'number')
             check(ev.t <= invite.expiresAt, 'PP007', `invite ${ev.inviteId} accepted after expiry (${ev.t} > ${invite.expiresAt})`);
+          if (ev.type === 'invite_accepted') {
+            const who = ev.playerId ?? ev.toPlayerId;
+            if (who !== undefined && invite.to !== undefined)
+              check(who === invite.to, 'PP007', `invite ${ev.inviteId} was for ${invite.to} but accepted by ${who}`);
+            if (who !== undefined) check(!party.members.has(who), 'PP007', `invite ${ev.inviteId} accepted by existing member ${who}`);
+            if (who !== undefined) party.invitedPlayers.add(who);
+          }
           invite.status = ev.type.replace('invite_', '');
         }
         break;

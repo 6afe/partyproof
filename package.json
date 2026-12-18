@@ -1,6 +1,6 @@
 {
   "name": "partyproof",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Verify multiplayer party/lobby event traces against capacity, leader, invite, ready-check and match invariants \u2014 and shrink a failing trace to a minimal counterexample. Engine-agnostic JSONL.",
   "license": "MIT",
   "author": "Mohammed Alshehri (6afe)",
@@ -39,6 +39,7 @@
     "bin",
     "examples",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {

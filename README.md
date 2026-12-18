@@ -82,8 +82,11 @@ one trace; each is modelled independently.
 
 ```sh
 partyproof verify trace.jsonl [--json] [--capacity N] [--min-players N] [--no-require-ready]
+                              [--no-lock-on-queue] [--require-invite] [--stop-at-first]
 partyproof minimize trace.jsonl [--code PP001]   # smallest failing sub-trace, as JSONL
 partyproof summary trace.jsonl [--json]
+partyproof --version
+cat server.log | partyproof verify -             # "-" reads the trace from stdin
 ```
 
 ```sh
@@ -100,7 +103,7 @@ $ npx partyproof minimize examples/broken-trace.jsonl
 {"t":2,"type":"member_joined","partyId":"p1","playerId":"cy"}
 ```
 
-Exit codes: `0` trace holds, `1` invariant violated, `2` usage/IO error.
+Exit codes: `0` trace holds, `1` invariant violated, `2` usage/IO error (unknown option, bad number, unreadable file).
 
 ## Library
 
@@ -119,7 +122,9 @@ const { minimized, violation, removed } = minimizeTrace(events);
 
 Options: `capacity` (default when `party_created` omits it), `minPlayers`,
 `requireAllReady` (default `true`), `lockOnQueue` (default `true`: no joins
-or ready flips while queued/in match), `stopAtFirst`.
+or ready flips while queued/in match), `requireInvite` (default `false`: every
+`member_joined` must follow an accepted invite for that player; for
+invite-only parties), `stopAtFirst`.
 
 ## Invariants
 
@@ -131,7 +136,7 @@ or ready flips while queued/in match), `stopAtFirst`.
 | PP004 | A party with members always has a leader who is a member; leadership transfers immediately when the leader leaves |
 | PP005 | Queue starts only when every member is ready |
 | PP006 | Only the leader starts the queue |
-| PP007 | Invites are accepted once, before expiry, by a non-member, and exist |
+| PP007 | Invites are accepted once, before expiry, by the invited non-member, and exist; invite ids are not reused while pending |
 | PP008 | Match lifecycle order: queue → found → all accept → start → end |
 | PP009 | No events after `party_disbanded` |
 | PP010 | Timestamps never go backwards |
@@ -142,6 +147,8 @@ or ready flips while queued/in match), `stopAtFirst`.
 | PP015 | Minimum player count for queue/match |
 | PP016 | Invite expiry is after it was sent |
 | PP017 | Capacity is valid and never shrinks below current size |
+| PP018 | Malformed event: not a JSON object, or missing `partyId` / `playerId` (or an alias) |
+| PP019 | With `requireInvite`: joined without an accepted invite |
 | PP000 | Unknown event type |
 
 ## Limitations
